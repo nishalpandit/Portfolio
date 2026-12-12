@@ -146,6 +146,20 @@ export const portfolio2026 = {
   ],
   projects: [
     {
+      repo: "source-2-destination",
+      name: "Source 2 Destination",
+      outcome:
+        "Enterprise Android Kiosk calling platform with multi-tenant portals, real-time telemetry, and token-secured device auth.",
+      problem:
+        "Boarding schools need controlled kiosk phones where students can call approved guardians within daily/weekly limits and balance policies.",
+      architecture:
+        "Multi-role Django portals (Super Admin, Franchise, School Admin) paired with token-authenticated Android Kiosk REST APIs for enrollment, heartbeats, and call authorization.",
+      decision:
+        "Enforce X-Device-Token authentication, gender-based kiosk assignment, and automatic post-call session expiry on the server.",
+      stack: ["Django", "Python", "REST APIs", "Android Kiosk"],
+      layers: ["Kiosk API", "Role Portals", "Call Policy Engine"],
+    },
+    {
       repo: "Draftly",
       name: "Draftly",
       outcome:
@@ -186,7 +200,6 @@ export const portfolio2026 = {
       decision:
         "Keep vendor order transitions and mobile authentication in dedicated API workflows.",
       stack: ["Django", "Python", "REST APIs"],
-      image: "optical.png",
       layers: ["Catalog", "Prescription", "Order"],
     },
   ],

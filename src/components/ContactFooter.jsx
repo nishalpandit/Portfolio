@@ -1,33 +1,5 @@
-import { portfolio2026 as data } from "../data/portfolio2026";
-import { CopyEmail, resume } from "./controls";
-export default function ContactFooter() {
-  return (
-    <footer id="contact">
-      <div className="contact panel">
-        <div>
-          <small className="kicker">CONTACT</small>
-          <h2>
-            Get in touch<span>.</span>
-          </h2>
-          <a href={data.profile.socials[2].href}>
-            {data.profile.socials[2].href.slice(7)}
-          </a>
-        </div>
-        <CopyEmail />
-      </div>
-      <div className="foot">
-        <span>© 2026 {data.profile.name}</span>
-        <div>
-          {data.profile.socials.slice(0, 2).map((s) => (
-            <a key={s.label} href={s.href}>
-              {s.label} ↗
-            </a>
-          ))}
-          <a href={resume} download>
-            Résumé ↓
-          </a>
-        </div>
-      </div>
-    </footer>
-  );
-}
+import ScrollText from './ScrollText';
+import {useState} from 'react';
+import {portfolio2026 as data} from '../data/portfolio2026';
+import {Arrow} from './motionKit';
+export default function ContactFooter(){const [copied,setCopied]=useState(false);async function copy(){try{await navigator.clipboard.writeText('nihalpandit000@gmail.com');setCopied(true)}catch{setCopied(false)}}return <footer id="contact" className="contact-section"><div className="shell"><div><div className="contact-top micro"><span>05 / CONTACT</span><span>RANCHI · INDIA / 2026</span></div><div className="contact-title"><ScrollText lines={["LET’S BUILD","SOMETHING."]} finishEarly/><a href="mailto:nihalpandit000@gmail.com" className="contact-orb" aria-label="Email Nishal"><Arrow diagonal/></a></div><div className="contact-email-row"><a className="email-link" href="mailto:nihalpandit000@gmail.com">nihalpandit000@gmail.com</a><button className="archive-link micro" onClick={copy} aria-live="polite">{copied?'COPIED ✓':'COPY EMAIL ↗'}</button></div><div className="footer-bottom"><span>© 2026 {data.profile.name}</span><div>{data.profile.socials.filter(s=>s.label!=='Email').map(s=><a key={s.label} href={s.href} target="_blank" rel="noreferrer">{s.label} ↗</a>)}<a href={`${import.meta.env.BASE_URL}Nishal_Pandit_Resume.pdf`} download>Résumé ↓</a></div><a href="#home">Back to top ↑</a></div></div></div></footer>}

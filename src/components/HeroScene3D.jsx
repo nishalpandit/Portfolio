@@ -1,85 +1,230 @@
-import { useMemo, useRef } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment } from "@react-three/drei";
-import { DoubleSide, MathUtils } from "three";
+import { useMemo, useRef } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { Environment, Float, Lightformer, Sparkles } from '@react-three/drei';
+import { Color, DoubleSide, MathUtils } from 'three';
 
-const vertexShader = `
-uniform float time;
-varying vec2 coord;
-varying float altitude;
-varying vec3 surface;
-void main(){
-  coord=uv;
-  vec2 p=position.xy;
-  float ridge=0.62*sin(p.x*1.18 + 0.58*cos(p.y*1.55) + time);
-  float h=1.3*exp(-0.68*pow(p.y-ridge,2.0))*sin(1.12*p.x + p.y*.65 + time*.55)
-    + 0.38*cos(1.48*p.y-p.x*.9) + 0.14*sin(p.x*2.9+p.y*1.8);
-  altitude=h;
-  surface=(modelViewMatrix*vec4(p.x,h,p.y,1.)).xyz;
-  gl_Position=projectionMatrix*vec4(surface,1.);
-}`;
-const fragmentShader = `
-varying vec2 coord;
-varying float altitude;
-varying vec3 surface;
-void main(){
-  float level = altitude*29.;
-  float line = 1.-smoothstep(.06,.06+fwidth(level)*1.05,abs(fract(level+.5)-.5));
-  vec3 normal=normalize(cross(dFdx(surface),dFdy(surface)));
-  float rim=pow(1.-abs(dot(normal,normalize(-surface))),2.);
-  vec3 ink=mix(vec3(.19,.15,.85),vec3(.11,.94,1.),smoothstep(.17,.87,coord.x+.18*altitude));
-  vec3 col=ink*(.12+.16*rim+line*(.66+.43*rim));
-  float fog=smoothstep(7.,14.,length(surface));
-  gl_FragColor=vec4(mix(col,vec3(.027,.031,.051),fog*.6),1.);
-}`;
-function Terrain() {
-  const mesh = useRef();
-  const uniforms = useMemo(() => ({ time: { value: 0 } }), []);
-  useFrame(({ clock, pointer, camera, size }, dt) => {
-    uniforms.time.value = Math.sin(clock.elapsedTime * 0.12) * 0.32;
-    mesh.current.rotation.y = MathUtils.damp(
-      mesh.current.rotation.y,
-      -0.45 + pointer.x * 0.13,
-      4,
-      dt,
-    );
-    camera.position.y = MathUtils.damp(
-      camera.position.y,
-      4.4 + pointer.y * 0.22 + Math.min(window.scrollY / size.height, 1) * 0.5,
-      4,
-      dt,
-    );
-    camera.lookAt(0, 0, 0);
-    camera.zoom = Math.min(1.08, (size.width / size.height) * 1.08);
-    camera.updateProjectionMatrix();
+const gridVertex = `
+uniform float uTime;
+varying vec2 vUv;
+varying float vElevation;
+
+void main() {
+  vUv = uv;
+  vec3 pos = position;
+  float wave = sin(pos.x * 0.45 + uTime * 0.7) * 0.35 + cos(pos.y * 0.45 + uTime * 0.5) * 0.35;
+  pos.z += wave;
+  vElevation = wave;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+}
+`;
+
+const gridFragment = `
+uniform float uTime;
+varying vec2 vUv;
+varying float vElevation;
+
+void main() {
+  vec2 grid = abs(fract(vUv * 36.0 - 0.5) - 0.5) / fwidth(vUv * 36.0);
+  float line = min(grid.x, grid.y);
+  float gridAlpha = 1.0 - min(line, 1.0);
+
+  float dist = length(vUv - 0.5) * 2.0;
+  float radialFade = smoothstep(1.05, 0.15, dist);
+
+  vec3 indigo = vec3(0.388, 0.400, 0.945);
+  vec3 cyan = vec3(0.133, 0.827, 0.933);
+  vec3 color = mix(indigo, cyan, smoothstep(-0.5, 0.5, vElevation));
+
+  float alpha = gridAlpha * radialFade * 0.28;
+  gl_FragColor = vec4(color, alpha);
+}
+`;
+
+function AuroraGrid() {
+  const uniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
+
+  useFrame(({ clock }) => {
+    uniforms.uTime.value = clock.getElapsedTime();
   });
+
   return (
-    <mesh ref={mesh}>
-      <planeGeometry args={[5.5, 4, 170, 120]} />
+    <mesh position={[0, -3.1, -2]} rotation={[-Math.PI / 2.25, 0, 0]}>
+      <planeGeometry args={[28, 28, 72, 72]} />
       <shaderMaterial
-        {...{ vertexShader, fragmentShader, uniforms }}
+        vertexShader={gridVertex}
+        fragmentShader={gridFragment}
+        uniforms={uniforms}
+        transparent
+        depthWrite={false}
         side={DoubleSide}
       />
     </mesh>
   );
 }
-export default function HeroScene3D({ onFailure, onReady }) {
+
+function GlassMonolithCluster() {
+  const groupRef = useRef();
+  const ringARef = useRef();
+  const ringBRef = useRef();
+
+  useFrame(({ clock, pointer, camera, size }, delta) => {
+    const t = clock.getElapsedTime();
+    const scrollProgress = Math.min(window.scrollY / Math.max(size.height, 1), 1.5);
+
+    if (groupRef.current) {
+      groupRef.current.rotation.y = MathUtils.damp(
+        groupRef.current.rotation.y,
+        t * 0.14 + pointer.x * 0.35,
+        3.5,
+        delta,
+      );
+      groupRef.current.rotation.x = MathUtils.damp(
+        groupRef.current.rotation.x,
+        pointer.y * 0.18 - scrollProgress * 0.2,
+        3.5,
+        delta,
+      );
+      groupRef.current.position.y = MathUtils.damp(
+        groupRef.current.position.y,
+        0.15 + scrollProgress * 1.4,
+        3.5,
+        delta,
+      );
+    }
+
+    if (ringARef.current) {
+      ringARef.current.rotation.z = t * 0.22;
+      ringARef.current.rotation.x = Math.PI / 3 + Math.sin(t * 0.3) * 0.08;
+    }
+    if (ringBRef.current) {
+      ringBRef.current.rotation.z = -t * 0.16;
+      ringBRef.current.rotation.y = Math.PI / 4 + Math.cos(t * 0.25) * 0.1;
+    }
+
+    camera.position.x = MathUtils.damp(camera.position.x, pointer.x * 0.55, 3, delta);
+    camera.position.y = MathUtils.damp(camera.position.y, 0.5 + pointer.y * 0.35, 3, delta);
+    camera.lookAt(0.6, 0, 0);
+  });
+
+  return (
+    <group ref={groupRef} position={[2.3, 0.15, -1.2]}>
+      {/* Central dark obsidian-glass core */}
+      <Float speed={1.6} rotationIntensity={0.45} floatIntensity={0.65}>
+        <mesh castShadow>
+          <icosahedronGeometry args={[1.42, 1]} />
+          <meshPhysicalMaterial
+            color={new Color('#0f1428')}
+            metalness={0.35}
+            roughness={0.12}
+            clearcoat={1}
+            clearcoatRoughness={0.08}
+            iridescence={0.95}
+            iridescenceIOR={1.45}
+            reflectivity={1}
+          />
+        </mesh>
+
+        {/* Inner wireframe accent */}
+        <mesh scale={1.03}>
+          <icosahedronGeometry args={[1.42, 1]} />
+          <meshBasicMaterial color="#6366f1" wireframe transparent opacity={0.22} />
+        </mesh>
+      </Float>
+
+      {/* Satellite prisms */}
+      <Float speed={2.2} rotationIntensity={0.8} floatIntensity={0.9}>
+        <mesh position={[-2.1, 1.35, -0.6]} rotation={[0.4, 0.7, 0.2]}>
+          <octahedronGeometry args={[0.38, 0]} />
+          <meshPhysicalMaterial
+            color="#111936"
+            metalness={0.5}
+            roughness={0.1}
+            iridescence={1}
+            clearcoat={1}
+          />
+        </mesh>
+      </Float>
+
+      <Float speed={1.9} rotationIntensity={0.7} floatIntensity={0.8}>
+        <mesh position={[1.95, -1.3, 0.45]} rotation={[0.9, 0.2, 0.5]}>
+          <octahedronGeometry args={[0.3, 0]} />
+          <meshPhysicalMaterial
+            color="#0e2a38"
+            metalness={0.45}
+            roughness={0.12}
+            iridescence={1}
+            clearcoat={1}
+          />
+        </mesh>
+      </Float>
+
+      {/* Sleek orbital rings */}
+      <mesh ref={ringARef}>
+        <torusGeometry args={[2.35, 0.012, 16, 120]} />
+        <meshBasicMaterial color="#818cf8" transparent opacity={0.38} />
+      </mesh>
+      <mesh ref={ringBRef}>
+        <torusGeometry args={[2.95, 0.009, 16, 120]} />
+        <meshBasicMaterial color="#22d3ee" transparent opacity={0.24} />
+      </mesh>
+    </group>
+  );
+}
+
+export default function HeroScene3D({ onReady, onFailure }) {
   return (
     <Canvas
       dpr={[1, 2]}
-      camera={{ position: [2, 4.4, 6.6], fov: 43 }}
-      gl={{ alpha: true, antialias: true }}
-      fallback={null}
+      camera={{ position: [0, 0.5, 7.2], fov: 44 }}
+      gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => {
-        gl.domElement.addEventListener("webglcontextlost", onFailure, {
-          once: true,
-        });
-        onReady();
+        gl.domElement.addEventListener('webglcontextlost', () => onFailure?.(), { once: true });
+        onReady?.();
       }}
     >
-      <fog attach="fog" args={["#07080d", 7, 14]} />
-      <Environment files={import.meta.env.BASE_URL + "studio.hdr"} />
-      <Terrain />
+      <fog attach="fog" args={['#06070c', 6, 20]} />
+      <ambientLight intensity={0.35} />
+      <directionalLight position={[6, 6, 5]} intensity={1.8} color="#818cf8" />
+      <directionalLight position={[-6, -4, 4]} intensity={1.4} color="#22d3ee" />
+      <pointLight position={[2, 1, 3]} intensity={2.2} color="#a5b4fc" distance={9} />
+
+      <Environment resolution={256}>
+        <Lightformer
+          form="rect"
+          intensity={3}
+          color="#6366f1"
+          scale={[8, 2, 1]}
+          position={[4, 4, 2]}
+          target={[0, 0, 0]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={2.5}
+          color="#22d3ee"
+          scale={[6, 2, 1]}
+          position={[-5, -2, 3]}
+          target={[0, 0, 0]}
+        />
+        <Lightformer
+          form="ring"
+          intensity={1.5}
+          color="#ffffff"
+          scale={5}
+          position={[0, 6, -3]}
+          target={[0, 0, 0]}
+        />
+      </Environment>
+
+      <GlassMonolithCluster />
+      <AuroraGrid />
+      <Sparkles
+        count={90}
+        scale={[14, 8, 8]}
+        size={1.7}
+        speed={0.3}
+        opacity={0.45}
+        color="#a5b4fc"
+      />
     </Canvas>
   );
 }

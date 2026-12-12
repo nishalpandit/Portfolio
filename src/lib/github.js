@@ -106,7 +106,7 @@ export async function loadGithubActivity() {
   } catch {
     return {
       commits: cache || portfolio2026.github.cachedCommits,
-      source: "cached",
+      source: "snapshot",
     };
   }
 }
